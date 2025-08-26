@@ -119,7 +119,6 @@ Example response:
 
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
-  const scrollRef = useRef(null);
   const inputRef = useRef(null);
 
   // audio state
@@ -135,7 +134,22 @@ Example response:
     try {
       localStorage.setItem("cbt_chat_messages_v1", JSON.stringify(messages));
     } catch {}
-    if (scrollRef.current) scrollRef.current.scrollIntoView({ behavior: "smooth" });
+    // Scroll to bottom when messages change
+    setTimeout(() => {
+      const mainElement = document.querySelector('.gpt-main');
+      if (mainElement) {
+        mainElement.scrollTo({
+          top: mainElement.scrollHeight,
+          behavior: "smooth"
+        });
+      } else {
+        // Fallback to window scroll
+        window.scrollTo({
+          top: document.body.scrollHeight,
+          behavior: "smooth"
+        });
+      }
+    }, 100);
   }, [messages]);
 
   // Update system message when prompt changes from backend
@@ -157,11 +171,21 @@ Example response:
   }, [systemPrompt]);
 
   useEffect(() => {
-  if (inputRef.current) {
-    inputRef.current.focus();
-    resizeTextarea();
-  }
-}, []);
+    if (inputRef.current) {
+      inputRef.current.focus();
+      resizeTextarea();
+    }
+    // Scroll to bottom on initial load
+    setTimeout(() => {
+      const mainElement = document.querySelector('.gpt-main');
+      if (mainElement) {
+        mainElement.scrollTo({
+          top: mainElement.scrollHeight,
+          behavior: "auto"
+        });
+      }
+    }, 100);
+  }, []);
 
   function handleInputChange(e) {
   setInput(e.target.value);
@@ -212,10 +236,21 @@ Example response:
 
       const reader = res.body.getReader();
       const decoder = new TextDecoder("utf-8");
-      let assistantText = "";
-      setMessages(prev => [...prev, { role: "assistant", content: "" }]);
+             let assistantText = "";
+       setMessages(prev => [...prev, { role: "assistant", content: "" }]);
+       
+       // Scroll to bottom when assistant starts typing
+       setTimeout(() => {
+         const mainElement = document.querySelector('.gpt-main');
+         if (mainElement) {
+           mainElement.scrollTo({
+             top: mainElement.scrollHeight,
+             behavior: "auto"
+           });
+         }
+       }, 50);
 
-      let done = false;
+       let done = false;
       while (!done) {
         const { value, done: rdDone } = await reader.read();
         done = rdDone;
@@ -229,28 +264,51 @@ Example response:
           try {
             const json = JSON.parse(data);
             const delta = json?.choices?.[0]?.delta?.content || "";
-            if (delta) {
-              assistantText += delta;
-              setMessages(prev => {
-                const copy = prev.slice();
-                for (let i = copy.length - 1; i >= 0; i--) {
-                  if (copy[i].role === "assistant") { copy[i] = { ...copy[i], content: assistantText }; break; }
-                }
-                return copy;
-              });
-            }
+                         if (delta) {
+               assistantText += delta;
+               setMessages(prev => {
+                 const copy = prev.slice();
+                 for (let i = copy.length - 1; i >= 0; i--) {
+                   if (copy[i].role === "assistant") { copy[i] = { ...copy[i], content: assistantText }; break; }
+                 }
+                 return copy;
+               });
+               
+               // Scroll to bottom during streaming (but not too frequently)
+               if (assistantText.length % 50 === 0) { // Scroll every 50 characters
+                 setTimeout(() => {
+                   const mainElement = document.querySelector('.gpt-main');
+                   if (mainElement) {
+                     mainElement.scrollTo({
+                       top: mainElement.scrollHeight,
+                       behavior: "smooth"
+                     });
+                   }
+                 }, 10);
+               }
+             }
           } catch {}
         }
       }
     } catch (err) {
       setMessages(prev => [...prev, { role: "assistant", content: `There was a problem generating a reply. ${err?.message || ""}` }]);
-    } finally {
-      setLoading(false);
-      if (inputRef.current) {
-      inputRef.current.focus();
-      resizeTextarea(); // keeps one-line height, no scrollbar
-    }
-    }
+         } finally {
+       setLoading(false);
+       // Ensure we scroll to bottom when assistant finishes
+       setTimeout(() => {
+         const mainElement = document.querySelector('.gpt-main');
+         if (mainElement) {
+           mainElement.scrollTo({
+             top: mainElement.scrollHeight,
+             behavior: "smooth"
+           });
+         }
+       }, 100);
+       if (inputRef.current) {
+         inputRef.current.focus();
+         resizeTextarea(); // keeps one-line height, no scrollbar
+       }
+     }
   }
 
   function handleKeyDown(e) {
@@ -438,20 +496,19 @@ useEffect(() => {
         </div>
       </header>
 
-      <main className="gpt-main">
-        <div className="gpt-chat">
-          <div ref={scrollRef} />
-        </div>
-      </main>
+             <main className="gpt-main">
+         <div className="gpt-chat">
+           <div className="gpt-messages">
+             {messages.filter(m => m.role !== "system").map((m, i) => (
+               <ChatRow key={i} role={m.role} content={m.content} />
+             ))}
+             {loading && <div className="gpt-typing">Therapist is typing…</div>}
+           </div>
+         </div>
+       </main>
 
-      <footer className="gpt-footer">
-        <div className="gpt-messages">
-          {messages.filter(m => m.role !== "system").map((m, i) => (
-            <ChatRow key={i} role={m.role} content={m.content} />
-          ))}
-          {loading && <div className="gpt-typing">Therapist is typing…</div>}
-        </div>
-        <div className="gpt-inputbar">
+       <footer className="gpt-footer">
+         <div className="gpt-inputbar">
 <div className="gpt-textwrap">
   <textarea
     ref={inputRef}
@@ -529,17 +586,49 @@ function StyleTag() {
         text-size-adjust: 100%;
         touch-action: manipulation;
       }
-      .gpt-shell { min-height:100vh; display:flex; flex-direction:column;width:100%; }
-      .gpt-header { position:sticky; top:0; background:rgba(17,17,17,.9); backdrop-filter: blur(6px); border-bottom:1px solid var(--border); z-index:10; }
+             .gpt-shell { 
+         height:100vh; 
+         display:flex; 
+         flex-direction:column;
+         width:100%; 
+         overflow: hidden;
+       }
+       .gpt-header { 
+         position:fixed; 
+         top:0; 
+         left:0; 
+         right:0; 
+         background:rgba(17,17,17,.9); 
+         backdrop-filter: blur(6px); 
+         border-bottom:1px solid var(--border); 
+         z-index:10; 
+       }
       .gpt-header-inner { max-width:900px; margin:0 auto; padding:12px 16px; display:flex; align-items:center; justify-content:space-between; }
       .gpt-title { font-weight:600; }
       .gpt-reset { background:transparent; color:var(--fg); border:1px solid var(--border); padding:6px 10px; border-radius:10px; cursor:pointer; }
       .gpt-reset:disabled{opacity:.4; cursor:not-allowed}
 
-      .gpt-main { flex:1; }
-      .gpt-chat { max-width:900px; margin:0 auto; padding:24px 16px 0; }
+             .gpt-main { 
+         flex:1; 
+         min-height: 0; 
+         margin-top: 60px; /* Account for fixed header */
+         margin-bottom: 100px; /* Account for fixed footer */
+         overflow-y: auto;
+         overflow-x: hidden;
+         height: calc(100vh - 260px); /* Viewport height minus header and footer */
+         -webkit-overflow-scrolling: touch; /* Smooth scrolling on iOS */
+       }
+               .gpt-chat { 
+          max-width:900px; 
+          margin:0 auto; 
+          padding:24px 16px 0; 
+          min-height: 100%;
+          display: flex;
+          flex-direction: column;
+          justify-content: flex-end;
+        }
 
-      .gpt-messages { max-width:900px; margin:0 auto; padding:16px 16px 8px; }
+      .gpt-messages { max-width:900px; margin:0; padding:16px 16px 8px; }
       .row { display:flex; gap:12px; align-items:flex-start; margin:16px 0; }
       .row-user { flex-direction: row-reverse; }
       .row-assistant {}
@@ -550,7 +639,15 @@ function StyleTag() {
       .name { font-size:12px; color:var(--muted); margin-bottom:4px; }
       .content { white-space: pre-wrap; line-height:1.6; } 
 
-      .gpt-footer { position:sticky; bottom:0; background:linear-gradient(180deg, rgba(17,17,17,0), rgba(17,17,17,1) 30%); }
+             .gpt-footer { 
+         position:fixed; 
+         bottom:0; 
+         left:0; 
+         right:0; 
+         background:linear-gradient(180deg, rgba(17,17,17,0), rgba(17,17,17,1) 30%); 
+         z-index: 5;
+         padding-bottom: 10px;
+       }
       .gpt-inputbar {
           max-width:900px;
           margin:0 auto 16px;
@@ -652,7 +749,12 @@ function StyleTag() {
       /* Mobile-specific styles */
       @media (max-width: 768px) {
         .gpt-header-inner { padding: 8px 12px; }
-        .gpt-chat { padding: 16px 12px 0; }
+                 .gpt-chat { 
+           padding: 16px 12px 0; 
+           display: flex;
+           flex-direction: column;
+           justify-content: flex-end;
+         }
         .gpt-messages { padding: 12px 12px 8px; }
         .gpt-inputbar { padding: 0 12px; }
         .gpt-hint { padding: 0 12px; }
@@ -661,15 +763,32 @@ function StyleTag() {
         .gpt-textarea { font-size: 16px; padding: 10px 12px; }
         .gpt-send { padding: 8px 12px; font-size: 14px; }
         
-        /* Improve mobile keyboard handling */
-        .gpt-footer { 
-          position: fixed; 
-          bottom: 0; 
-          left: 0; 
-          right: 0; 
-          background: linear-gradient(180deg, rgba(17,17,17,0), rgba(17,17,17,1) 30%);
-          z-index: 100;
-        }
+                 /* Mobile layout adjustments */
+         .gpt-header {
+           position: fixed;
+           top: 0;
+           left: 0;
+           right: 0;
+           z-index: 10;
+         }
+         
+         .gpt-main {
+           margin-top: 50px; /* Smaller header on mobile */
+           margin-bottom: 70px; /* Smaller footer on mobile */
+           height: calc(100vh - 230px); /* Viewport height minus mobile header and footer */
+           overflow-y: auto;
+           overflow-x: hidden;
+           -webkit-overflow-scrolling: touch;
+         }
+         
+         .gpt-footer { 
+           position: fixed; 
+           bottom: 0; 
+           left: 0; 
+           right: 0; 
+           background: linear-gradient(180deg, rgba(17,17,17,0), rgba(17,17,17,1) 30%);
+           z-index: 100;
+         }
       }
     `}</style>
   );
