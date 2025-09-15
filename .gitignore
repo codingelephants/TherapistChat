@@ -55,3 +55,7 @@ publish/
 # Temporary files
 *.tmp
 *.temp
+
+# API Keys and sensitive configuration
+api-key.config
+**/api-key.config
