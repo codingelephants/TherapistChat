@@ -111,14 +111,14 @@ X-API-Key: your-secure-api-key-here
 Requests without the API key will fail:
 
 ```
-GET https://psychoapi.codingelephants.com/api/config
+GET https://localhost:59266/api/config
 // Returns 401 Unauthorized
 ```
 
 Requests with the API key will succeed:
 
 ```
-GET https://psychoapi.codingelephants.com/api/config
+GET https://localhost:59266/api/config
 X-API-Key: your-secure-api-key-here
 // Returns 200 OK with configuration
 ```

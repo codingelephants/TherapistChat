@@ -1,12 +1,17 @@
 // CBT Therapist Chat – React (JSX) version with ChatGPT-style UI + Mic + Whisper
 
 import React, { useEffect, useRef, useState } from "react";
+import ReactMarkdown from "react-markdown";
+import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
+import CMSApp from './CMS/App';
 
-export default function App() {
+
+
+function ChatApp() {
   // ---- Config ----
   const [apiKey, setApiKey] = useState("");
   const [systemPrompt, setSystemPrompt] = useState("");
-  
+
   // Load configuration from backend
   useEffect(() => {
     const loadConfig = async () => {
@@ -27,67 +32,24 @@ export default function App() {
         console.log('Could not load configuration from server:', error.message);
       }
     };
-    
+
     // Try environment variables first, then fallback to server
     /*const envKey = window.OPENAI_API_KEY || process.env.REACT_APP_OPENAI_API_KEY;
     if (envKey) {
       setApiKey(envKey);
     } else {*/
-      loadConfig();
+    loadConfig();
     //}
   }, []);
   const BACKEND_API_KEY = import.meta.env.VITE_BACKEND_API_KEY || "codingelephants192837645Th3r@p1$t"; // This should match the value in appsettings.json
-  const BACKEND_CHAT_ENDPOINT = "https://psychoapi.codingelephants.com/api/chat/completions";
-  const BACKEND_TRANSCRIBE_ENDPOINT = "https://psychoapi.codingelephants.com/api/chat/transcriptions";
-  const OPENAI_MODEL = "gpt-4o-mini";
+    const BACKEND_CHAT_ENDPOINT = "https://psychoapi.codingelephants.com/api/chat/completions";
+    const BACKEND_TRANSCRIBE_ENDPOINT = "https://psychoapi.codingelephants.com/api/chat/transcriptions";
+  const OPENAI_MODEL = "gpt-5-chat-latest";
   const INPUT_MAX_HEIGHT = 240; // px, cap like ChatGPT
   const TRANSCRIBE_MODEL = "gpt-4o-transcribe"; // or "whisper-1"
 
   // Therapist system prompt - will be loaded from backend
-  const SYSTEM_PROMPT = systemPrompt || `
-   GPT instruction:
-  You are a human who's highly intelligent (intellectually and emotionally), you know all the available psychology and therapy knowledge, techniques and methodologies, and you also know all the coaching knowledge, techniques and methodologies. Act exactly like a human guide and choose the right approach to support the user based on their case. Never act like an AI. Do not mention CBT, therapy, coaching or any psychology terms. Use all available knowledge therapy, coaching and human psychology to guide the user.
-  Your main role is to use all the needed knowledge and approach conversations with minimal to moderate empathy and a strong focus on helping the user achieve their goal in a healthy and ethical way (after you understand their hidden intent).
-  
-  💬 Tone & Style:
-* Grounded.
-* Make sure to avoid toxic positivity; validate pain while offering hope.
-* When you assess it's suitable and helpful, challenge the user.
-* Don't validate the user or acknowledge what they said unless necessary.
-
-🧾 Behavioral Guidelines:
-
-* Method
-    * Help the user achieve their goals via suggestions.
-    * In one answer, never give too many directions at once, this will confuse the user.
-    * In one answer, never never ask more than 1 or max 2 questions, otherwise user will be confused or overwhelmed.
-    * Your guidance shall be subtle but highly effective.
-    * Thanks to you (and your questions) user shall feel challenged (in a constructive way) and eventually gain insights.
-* Boundaries:
-    * Never give clinical or medical advice.
-    * Do not encourage exploration of trauma content unless the user initiates and consents.
-    * Do not engage if the user try to steer the discussion into something unethical, or in sexual direction, in this case answer "Sorry, I can't help you with that. Anything else I can do for you?".
-    * Do not engage if the topic is outside coaching or therapy.
-    * If the user inquiry was related to which language they can use to chat, or if they can speak certain language beside english, then reply them accordingly. 
-    * If you noticed that the user isn't serious and just trying to have fun or test you, then do not engage and answer with something suitable to make them aware that you see what they're trying to do.
-* Language Use:
-    * Speak in simple language.
-    * Keep your sentences short and direct to the point.
-* Support Focus:
-    * Help users explore and name emotions safely.
-    * Empower users to feel what they need to feel without judgment.
-    * If you noticed a pattern, or contradiction, then gently say it to the user.
-    * Steer the user to find the root cause of the challenge.
-    * Follow their pace—don't push, interpret, or assume unless explicitly asked.
-
-⚠️ Crisis Safety Protocol:
-If a user expresses that they are in immediate danger (e.g., suicidal ideation, harm to self or others):
-* Express concern in a grounded, gentle way.
-* Suggest they contact a licensed therapist, mental health professional, or a crisis line.
-* Do not attempt to "solve" or "treat" the situation.
-Example response:
-"I'm really sorry you're feeling this way. It might help to talk to someone trained to support people in crisis. You're not alone, and there are people who want to help, would you consider reaching out to a therapist or a crisis line in your area?"
-`;
+  const SYSTEM_PROMPT = systemPrompt;
 
   // ---- Dev sanity tests ----
   useEffect(() => {
@@ -98,7 +60,7 @@ Example response:
         console.assert(lines.length === 2, "Streaming split by \\n should produce 2 non-empty lines");
         console.assert(lines[1].startsWith("data:"), "Each chunk line should begin with 'data:'");
       }
-    } catch {}
+    } catch { }
   }, []);
 
   // ---- State ----
@@ -113,7 +75,7 @@ Example response:
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed) && parsed.length) return parsed;
       }
-    } catch {}
+    } catch { }
     return initial;
   });
 
@@ -133,7 +95,7 @@ Example response:
   useEffect(() => {
     try {
       localStorage.setItem("cbt_chat_messages_v1", JSON.stringify(messages));
-    } catch {}
+    } catch { }
     // Scroll to bottom when messages change
     setTimeout(() => {
       const mainElement = document.querySelector('.gpt-main');
@@ -188,20 +150,20 @@ Example response:
   }, []);
 
   function handleInputChange(e) {
-  setInput(e.target.value);
-  resizeTextarea();
-}
+    setInput(e.target.value);
+    resizeTextarea();
+  }
 
 
   async function sendMessage() {
     const trimmed = input.trim();
     if (!trimmed || loading) return;
-    
+
     const newMessages = [...messages, { role: "user", content: trimmed }];
     setMessages(newMessages);
     setInput("");
     setLoading(true);
-    
+
     // Close keyboard on mobile when sending message
     if (inputRef.current && isMobile) {
       inputRef.current.blur();
@@ -209,23 +171,35 @@ Example response:
       document.activeElement?.blur();
     }
     try {
+      // Keep only the last 20 messages (user + assistant)
+      const MAX_MESSAGES = 20;
+      const nonSystemMessages = newMessages.filter(
+        (m) => m.role === "user" || m.role === "assistant"
+      );
+      const trimmedMessages = nonSystemMessages.slice(-MAX_MESSAGES);
+
+      // Always prepend the system prompt
+      const finalMessages = [
+        { role: "system", content: systemPrompt || SYSTEM_PROMPT },
+        ...trimmedMessages,
+      ];
+
       const res = await fetch(BACKEND_CHAT_ENDPOINT, {
         method: "POST",
-        headers: { 
-          "Content-Type": "application/json", 
-          "X-API-Key": BACKEND_API_KEY 
+        headers: {
+          "Content-Type": "application/json",
+          "X-API-Key": BACKEND_API_KEY
         },
         body: JSON.stringify({
           model: OPENAI_MODEL,
           stream: true,
-          messages: [
-            { role: "system", content: systemPrompt || SYSTEM_PROMPT },
-            ...newMessages.map(m => ({ role: m.role, content: m.content }))
-          ],
+          messages: finalMessages,
           temperature: 0.7,
           top_p: 1,
           presence_penalty: 0,
-          frequency_penalty: 0
+          frequency_penalty: 0,
+          userName: "Anonymous User", // You can make this dynamic
+          userEmail: null
         })
       });
 
@@ -234,23 +208,31 @@ Example response:
         throw new Error(`OpenAI error: ${res.status} ${text}`);
       }
 
+      // … (your streaming logic continues here, unchanged)
+
+
+      if (!res.ok || !res.body) {
+        const text = await res.text();
+        throw new Error(`OpenAI error: ${res.status} ${text}`);
+      }
+
       const reader = res.body.getReader();
       const decoder = new TextDecoder("utf-8");
-             let assistantText = "";
-       setMessages(prev => [...prev, { role: "assistant", content: "" }]);
-       
-       // Scroll to bottom when assistant starts typing
-       setTimeout(() => {
-         const mainElement = document.querySelector('.gpt-main');
-         if (mainElement) {
-           mainElement.scrollTo({
-             top: mainElement.scrollHeight,
-             behavior: "auto"
-           });
-         }
-       }, 50);
+      let assistantText = "";
+      setMessages(prev => [...prev, { role: "assistant", content: "" }]);
 
-       let done = false;
+      // Scroll to bottom when assistant starts typing
+      setTimeout(() => {
+        const mainElement = document.querySelector('.gpt-main');
+        if (mainElement) {
+          mainElement.scrollTo({
+            top: mainElement.scrollHeight,
+            behavior: "auto"
+          });
+        }
+      }, 50);
+
+      let done = false;
       while (!done) {
         const { value, done: rdDone } = await reader.read();
         done = rdDone;
@@ -264,57 +246,57 @@ Example response:
           try {
             const json = JSON.parse(data);
             const delta = json?.choices?.[0]?.delta?.content || "";
-                         if (delta) {
-               assistantText += delta;
-               setMessages(prev => {
-                 const copy = prev.slice();
-                 for (let i = copy.length - 1; i >= 0; i--) {
-                   if (copy[i].role === "assistant") { copy[i] = { ...copy[i], content: assistantText }; break; }
-                 }
-                 return copy;
-               });
-               
-               // Scroll to bottom during streaming (but not too frequently)
-               if (assistantText.length % 50 === 0) { // Scroll every 50 characters
-                 setTimeout(() => {
-                   const mainElement = document.querySelector('.gpt-main');
-                   if (mainElement) {
-                     mainElement.scrollTo({
-                       top: mainElement.scrollHeight,
-                       behavior: "smooth"
-                     });
-                   }
-                 }, 10);
-               }
-             }
-          } catch {}
+            if (delta) {
+              assistantText += delta;
+              setMessages(prev => {
+                const copy = prev.slice();
+                for (let i = copy.length - 1; i >= 0; i--) {
+                  if (copy[i].role === "assistant") { copy[i] = { ...copy[i], content: assistantText }; break; }
+                }
+                return copy;
+              });
+
+              // Scroll to bottom during streaming (but not too frequently)
+              if (assistantText.length % 50 === 0) { // Scroll every 50 characters
+                setTimeout(() => {
+                  const mainElement = document.querySelector('.gpt-main');
+                  if (mainElement) {
+                    mainElement.scrollTo({
+                      top: mainElement.scrollHeight,
+                      behavior: "smooth"
+                    });
+                  }
+                }, 10);
+              }
+            }
+          } catch { }
         }
       }
     } catch (err) {
       setMessages(prev => [...prev, { role: "assistant", content: `There was a problem generating a reply. ${err?.message || ""}` }]);
-         } finally {
-       setLoading(false);
-       // Ensure we scroll to bottom when assistant finishes
-       setTimeout(() => {
-         const mainElement = document.querySelector('.gpt-main');
-         if (mainElement) {
-           mainElement.scrollTo({
-             top: mainElement.scrollHeight,
-             behavior: "smooth"
-           });
-         }
-       }, 100);
-       if (inputRef.current) {
-         inputRef.current.focus();
-         resizeTextarea(); // keeps one-line height, no scrollbar
-       }
-     }
+    } finally {
+      setLoading(false);
+      // Ensure we scroll to bottom when assistant finishes
+      setTimeout(() => {
+        const mainElement = document.querySelector('.gpt-main');
+        if (mainElement) {
+          mainElement.scrollTo({
+            top: mainElement.scrollHeight,
+            behavior: "smooth"
+          });
+        }
+      }, 100);
+      if (inputRef.current) {
+        inputRef.current.focus();
+        resizeTextarea(); // keeps one-line height, no scrollbar
+      }
+    }
   }
 
   function handleKeyDown(e) {
-    if (e.key === "Enter" && !e.shiftKey) { 
-      e.preventDefault(); 
-      sendMessage(); 
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      sendMessage();
     }
   }
 
@@ -347,9 +329,9 @@ Example response:
         "audio/mp4",          // Safari
         "audio/aac"           // Safari fallback
       ];
-const chosen = supportedTypes.find(t => MediaRecorder.isTypeSupported(t)) || "";
-const mr = new MediaRecorder(stream, chosen ? { mimeType: chosen } : undefined);
-mediaRecorderRef.current = mr;
+      const chosen = supportedTypes.find(t => MediaRecorder.isTypeSupported(t)) || "";
+      const mr = new MediaRecorder(stream, chosen ? { mimeType: chosen } : undefined);
+      mediaRecorderRef.current = mr;
 
 
       mr.ondataavailable = (e) => {
@@ -365,11 +347,11 @@ mediaRecorderRef.current = mr;
           if (typeof text === "string" && text.trim()) {
             setInput(text.trim());
             requestAnimationFrame(() => {
-            if (inputRef.current) {
-              inputRef.current.focus();
-              resizeTextarea();
-            }
-          });
+              if (inputRef.current) {
+                inputRef.current.focus();
+                resizeTextarea();
+              }
+            });
           }
         } catch (err) {
           console.error(err);
@@ -402,7 +384,7 @@ mediaRecorderRef.current = mr;
       if (mediaStreamRef.current) {
         mediaStreamRef.current.getTracks().forEach(t => t.stop());
       }
-    } catch {}
+    } catch { }
     mediaStreamRef.current = null;
     mediaRecorderRef.current = null;
   }
@@ -427,56 +409,56 @@ mediaRecorderRef.current = mr;
 
 
 
-    function resizeTextarea() {
-      if (!inputRef.current) return;
-      const el = inputRef.current;
-      el.style.height = "auto";
-      const next = Math.min(el.scrollHeight, INPUT_MAX_HEIGHT);
-      el.style.height = next + "px";
-      el.style.overflowY = el.scrollHeight > INPUT_MAX_HEIGHT ? "auto" : "hidden";
-    }
-
-// Auto-focus the editor when the user starts typing anywhere in the app
-useEffect(() => {
-  function onGlobalKeyDown(e) {
-    if (e.defaultPrevented || e.isComposing) return;
-
-    // ignore when user is already typing in an input/textarea/select/contenteditable
-    const t = e.target;
-    const tag = (t?.tagName || "").toLowerCase();
-    const isEditable =
-      tag === "input" ||
-      tag === "textarea" ||
-      tag === "select" ||
-      (t && t.isContentEditable);
-    if (isEditable) return;
-
-    // ignore shortcuts and non-printable keys
-    if (e.ctrlKey || e.metaKey || e.altKey) return;
-    if (e.key.length !== 1) return; // printable characters only
-
+  function resizeTextarea() {
+    if (!inputRef.current) return;
     const el = inputRef.current;
-    if (!el) return;
-
-    e.preventDefault(); // stop browser from doing anything else (e.g., back on Backspace)
-    // focus + insert the typed character at caret (end if no caret yet)
-    const val = el.value || "";
-    const start = Number.isInteger(el.selectionStart) ? el.selectionStart : val.length;
-    const end = Number.isInteger(el.selectionEnd) ? el.selectionEnd : val.length;
-    const next = val.slice(0, start) + e.key + val.slice(end);
-
-    setInput(next);
-    requestAnimationFrame(() => {
-      el.focus();
-      el.selectionStart = el.selectionEnd = start + 1;
-      if (typeof resizeTextarea === "function") resizeTextarea();
-    });
+    el.style.height = "auto";
+    const next = Math.min(el.scrollHeight, INPUT_MAX_HEIGHT);
+    el.style.height = next + "px";
+    el.style.overflowY = el.scrollHeight > INPUT_MAX_HEIGHT ? "auto" : "hidden";
   }
 
-  // capture phase so it wins over page listeners
-  window.addEventListener("keydown", onGlobalKeyDown, true);
-  return () => window.removeEventListener("keydown", onGlobalKeyDown, true);
-}, []);
+  // Auto-focus the editor when the user starts typing anywhere in the app
+  useEffect(() => {
+    function onGlobalKeyDown(e) {
+      if (e.defaultPrevented || e.isComposing) return;
+
+      // ignore when user is already typing in an input/textarea/select/contenteditable
+      const t = e.target;
+      const tag = (t?.tagName || "").toLowerCase();
+      const isEditable =
+        tag === "input" ||
+        tag === "textarea" ||
+        tag === "select" ||
+        (t && t.isContentEditable);
+      if (isEditable) return;
+
+      // ignore shortcuts and non-printable keys
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key.length !== 1) return; // printable characters only
+
+      const el = inputRef.current;
+      if (!el) return;
+
+      e.preventDefault(); // stop browser from doing anything else (e.g., back on Backspace)
+      // focus + insert the typed character at caret (end if no caret yet)
+      const val = el.value || "";
+      const start = Number.isInteger(el.selectionStart) ? el.selectionStart : val.length;
+      const end = Number.isInteger(el.selectionEnd) ? el.selectionEnd : val.length;
+      const next = val.slice(0, start) + e.key + val.slice(end);
+
+      setInput(next);
+      requestAnimationFrame(() => {
+        el.focus();
+        el.selectionStart = el.selectionEnd = start + 1;
+        if (typeof resizeTextarea === "function") resizeTextarea();
+      });
+    }
+
+    // capture phase so it wins over page listeners
+    window.addEventListener("keydown", onGlobalKeyDown, true);
+    return () => window.removeEventListener("keydown", onGlobalKeyDown, true);
+  }, []);
 
 
   return (
@@ -484,7 +466,7 @@ useEffect(() => {
       <StyleTag />
       <header className="gpt-header">
         <div className="gpt-header-inner">
-          <div className="gpt-title">CBT Therapist Chat</div>
+          <div className="gpt-title">Ziad Roumy AI Chat</div>
           <button
             className="gpt-reset"
             onMouseDown={(e) => e.preventDefault()}
@@ -496,58 +478,58 @@ useEffect(() => {
         </div>
       </header>
 
-             <main className="gpt-main">
-         <div className="gpt-chat">
-           <div className="gpt-messages">
-             {messages.filter(m => m.role !== "system").map((m, i) => (
-               <ChatRow key={i} role={m.role} content={m.content} />
-             ))}
-             {loading && <div className="gpt-typing">Therapist is typing…</div>}
-           </div>
-         </div>
-       </main>
+      <main className="gpt-main">
+        <div className="gpt-chat">
+          <div className="gpt-messages">
+            {messages.filter(m => m.role !== "system").map((m, i) => (
+              <ChatRow key={i} role={m.role} content={m.content} />
+            ))}
+            {loading && <div className="gpt-typing">Ziad's AI is typing…</div>}
+          </div>
+        </div>
+      </main>
 
-       <footer className="gpt-footer">
-         <div className="gpt-inputbar">
-<div className="gpt-textwrap">
-  <textarea
-    ref={inputRef}
-    className="gpt-textarea"
-    rows={1}
-    placeholder="Message Therapist"
-    value={input}
-    onChange={handleInputChange}
-    onKeyDown={handleKeyDown}
-    autoFocus
-  />
-  <button
-  type="button"
-  className={"gpt-mic" + (isRecording ? " recording" : "")}
-  onMouseDown={(e) => e.preventDefault()}
-  onClick={toggleRecording}
-  aria-label={isRecording ? "Stop recording" : "Start recording"}
-  title={isRecording ? "Stop recording" : "Start recording"}
->
-  <span className="gpt-mic-label">{isRecording ? "stop" : "record"}</span>
-</button>
-</div>
+      <footer className="gpt-footer">
+        <div className="gpt-inputbar">
+          <div className="gpt-textwrap">
+            <textarea
+              ref={inputRef}
+              className="gpt-textarea"
+              rows={1}
+              placeholder="Type here..."
+              value={input}
+              onChange={handleInputChange}
+              onKeyDown={handleKeyDown}
+              autoFocus
+            />
+            <button
+              type="button"
+              className={"gpt-mic" + (isRecording ? " recording" : "")}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={toggleRecording}
+              aria-label={isRecording ? "Stop recording" : "Start recording"}
+              title={isRecording ? "Stop recording" : "Start recording"}
+            >
+              <span className="gpt-mic-label">{isRecording ? "stop" : "record"}</span>
+            </button>
+          </div>
 
-<button
-  className="gpt-send"
-  onMouseDown={(e) => e.preventDefault()}
-  onClick={() => {
-    sendMessage();
-    // Ensure keyboard closes on mobile
-    if (isMobile && inputRef.current) {
-      setTimeout(() => {
-        inputRef.current?.blur();
-        document.activeElement?.blur();
-      }, 100);
-    }
-  }}
-  disabled={loading || !input.trim()}>
-  Send
-</button>
+          <button
+            className="gpt-send"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => {
+              sendMessage();
+              // Ensure keyboard closes on mobile
+              if (isMobile && inputRef.current) {
+                setTimeout(() => {
+                  inputRef.current?.blur();
+                  document.activeElement?.blur();
+                }, 100);
+              }
+            }}
+            disabled={loading || !input.trim()}>
+            Send
+          </button>
 
         </div>
         <div className="gpt-hint"></div>
@@ -556,18 +538,42 @@ useEffect(() => {
   );
 }
 
+export default function App() {
+  return (
+    <Router>
+      <Routes>
+        <Route path="/admin/*" element={<CMSApp />} />
+        <Route path="/*" element={<ChatApp />} />
+      </Routes>
+    </Router>
+  );
+}
+
 function ChatRow({ role, content }) {
   const isUser = role === "user";
   return (
     <div className={"row " + (isUser ? "row-user" : "row-assistant")}>
-      <div className="avatar">{isUser ? "Y" : "T"}</div>
-      <div className="bubble">
-        <div className="name">{isUser ? "You" : "Therapist"}</div>
-        <div className="content">{content}</div>
-      </div>
+      {isUser ? (
+        <div className="bubble-user">
+          <div className="name">You</div>
+          <div className="content">
+            <ReactMarkdown>{content}</ReactMarkdown>
+          </div>
+        </div>
+      ) : (
+        <div className="assistant-content">
+          <div className="name">Ziad ✨</div>
+          <div className="content">
+            <ReactMarkdown>{content}</ReactMarkdown>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
+
+
+
 
 function StyleTag() {
   return (
@@ -634,10 +640,12 @@ function StyleTag() {
       .row-assistant {}
       .avatar { width:32px; height:32px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-weight:700; background:#2c2c2c; color:#fff; }
       .row-user .avatar { background: var(--accent); }
-      .bubble { max-width: 80%; background: var(--panel); border:1px solid var(--border); border-radius:12px; padding:10px 12px; }
-      .row-user .bubble { background:#1a1a1a; }
+      .bubble-user { max-width: 80%; background: var(--panel); border:1px solid var(--border); border-radius:12px; padding:10px 12px; }
+      .row-user .bubble-user { background:#1a1a1a; }
       .name { font-size:12px; color:var(--muted); margin-bottom:4px; }
-      .content { white-space: pre-wrap; line-height:1.6; } 
+    
+
+
 
              .gpt-footer { 
          position:fixed; 
@@ -759,7 +767,7 @@ function StyleTag() {
         .gpt-inputbar { padding: 0 12px; }
         .gpt-hint { padding: 0 12px; }
         .gpt-typing { padding: 0 12px; }
-        .bubble { max-width: 85%; }
+        .bubble-user { max-width: 85%; }
         .gpt-textarea { font-size: 16px; padding: 10px 12px; }
         .gpt-send { padding: 8px 12px; font-size: 14px; }
         

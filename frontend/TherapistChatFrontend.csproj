@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <Sdk>Microsoft.NET.Sdk.Web</Sdk>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Content Include="**/*" Exclude="node_modules/**;dist/**;.git/**" />
+  </ItemGroup>
+
+  <!-- Custom targets for npm operations -->
+  <Target Name="NpmInstall" BeforeTargets="Build" Condition="'$(Configuration)' == 'Debug'">
+    <Exec Command="npm install --legacy-peer-deps" WorkingDirectory="$(MSBuildProjectDirectory)" ContinueOnError="true" />
+  </Target>
+
+  <Target Name="NpmBuild" AfterTargets="NpmInstall" Condition="'$(Configuration)' == 'Release'">
+    <Exec Command="npm run build" WorkingDirectory="$(MSBuildProjectDirectory)" ContinueOnError="true" />
+  </Target>
+
+</Project>
