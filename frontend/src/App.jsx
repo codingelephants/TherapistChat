@@ -11,6 +11,28 @@ function ChatApp() {
   // ---- Config ----
   const [apiKey, setApiKey] = useState("");
   const [systemPrompt, setSystemPrompt] = useState("");
+  
+  // ---- Browser UUID for user identification ----
+  const [browserUuid, setBrowserUuid] = useState(() => {
+    // Generate or retrieve browser UUID
+    const STORAGE_KEY = 'therapist_chat_browser_uuid';
+    let uuid = localStorage.getItem(STORAGE_KEY);
+    
+    if (!uuid) {
+      // Generate a new UUID v4
+      uuid = 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function(c) {
+        const r = Math.random() * 16 | 0;
+        const v = c == 'x' ? r : (r & 0x3 | 0x8);
+        return v.toString(16);
+      });
+      localStorage.setItem(STORAGE_KEY, uuid);
+      console.log('🆔 Generated new browser UUID:', uuid);
+    } else {
+      console.log('🆔 Using existing browser UUID:', uuid);
+    }
+    
+    return uuid;
+  });
 
   // Load configuration from backend
   useEffect(() => {
@@ -184,6 +206,9 @@ function ChatApp() {
         ...trimmedMessages,
       ];
 
+      const userName = `Browser-${browserUuid}`;
+      console.log('📤 Sending message as user:', userName);
+      
       const res = await fetch(BACKEND_CHAT_ENDPOINT, {
         method: "POST",
         headers: {
@@ -198,7 +223,7 @@ function ChatApp() {
           top_p: 1,
           presence_penalty: 0,
           frequency_penalty: 0,
-          userName: "Anonymous User", // You can make this dynamic
+          userName: userName, // Use browser UUID for unique user identification
           userEmail: null
         })
       });
@@ -307,6 +332,22 @@ function ChatApp() {
     ]);
     setInput("");
     if (inputRef.current) inputRef.current.focus();
+  }
+
+  // Function to reset browser UUID (for testing purposes)
+  function resetBrowserUuid() {
+    const STORAGE_KEY = 'therapist_chat_browser_uuid';
+    localStorage.removeItem(STORAGE_KEY);
+    // Generate a new UUID
+    const newUuid = 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function(c) {
+      const r = Math.random() * 16 | 0;
+      const v = c == 'x' ? r : (r & 0x3 | 0x8);
+      return v.toString(16);
+    });
+    localStorage.setItem(STORAGE_KEY, newUuid);
+    setBrowserUuid(newUuid);
+    // Clear chat to start fresh with new identity
+    clearChat();
   }
 
   // Mic record + transcribe
@@ -467,14 +508,25 @@ function ChatApp() {
       <header className="gpt-header">
         <div className="gpt-header-inner">
           <div className="gpt-title">Ziad Roumy AI Chat</div>
-          <button
-            className="gpt-reset"
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={clearChat}
-            disabled={loading}
-          >
-            Clear chat
-          </button>
+          <div className="gpt-header-buttons">
+            <button
+              className="gpt-reset"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={clearChat}
+              disabled={loading}
+            >
+              Clear chat
+            </button>
+            <button
+              className="gpt-reset"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={resetBrowserUuid}
+              disabled={loading}
+              title={`Current Browser ID: ${browserUuid}`}
+            >
+              New Session
+            </button>
+          </div>
         </div>
       </header>
 
@@ -611,6 +663,7 @@ function StyleTag() {
        }
       .gpt-header-inner { max-width:900px; margin:0 auto; padding:12px 16px; display:flex; align-items:center; justify-content:space-between; }
       .gpt-title { font-weight:600; }
+      .gpt-header-buttons { display:flex; gap:8px; }
       .gpt-reset { background:transparent; color:var(--fg); border:1px solid var(--border); padding:6px 10px; border-radius:10px; cursor:pointer; }
       .gpt-reset:disabled{opacity:.4; cursor:not-allowed}
 
@@ -757,6 +810,8 @@ function StyleTag() {
       /* Mobile-specific styles */
       @media (max-width: 768px) {
         .gpt-header-inner { padding: 8px 12px; }
+        .gpt-header-buttons { gap: 6px; }
+        .gpt-reset { padding: 4px 8px; font-size: 12px; }
                  .gpt-chat { 
            padding: 16px 12px 0; 
            display: flex;
