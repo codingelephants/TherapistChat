@@ -11,16 +11,16 @@ function ChatApp() {
   // ---- Config ----
   const [apiKey, setApiKey] = useState("");
   const [systemPrompt, setSystemPrompt] = useState("");
-  
+
   // ---- Browser UUID for user identification ----
   const [browserUuid, setBrowserUuid] = useState(() => {
     // Generate or retrieve browser UUID
     const STORAGE_KEY = 'therapist_chat_browser_uuid';
     let uuid = localStorage.getItem(STORAGE_KEY);
-    
+
     if (!uuid) {
       // Generate a new UUID v4
-      uuid = 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function(c) {
+      uuid = 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) {
         const r = Math.random() * 16 | 0;
         const v = c == 'x' ? r : (r & 0x3 | 0x8);
         return v.toString(16);
@@ -30,7 +30,7 @@ function ChatApp() {
     } else {
       console.log('🆔 Using existing browser UUID:', uuid);
     }
-    
+
     return uuid;
   });
 
@@ -64,8 +64,8 @@ function ChatApp() {
     //}
   }, []);
   const BACKEND_API_KEY = import.meta.env.VITE_BACKEND_API_KEY || "codingelephants192837645Th3r@p1$t"; // This should match the value in appsettings.json
-    const BACKEND_CHAT_ENDPOINT = "https://psychoapi.codingelephants.com/api/chat/completions";
-    const BACKEND_TRANSCRIBE_ENDPOINT = "https://psychoapi.codingelephants.com/api/chat/transcriptions";
+  const BACKEND_CHAT_ENDPOINT = "https://psychoapi.codingelephants.com/api/chat/completions";
+  const BACKEND_TRANSCRIBE_ENDPOINT = "https://psychoapi.codingelephants.com/api/chat/transcriptions";
   const OPENAI_MODEL = "gpt-5-chat-latest";
   const INPUT_MAX_HEIGHT = 240; // px, cap like ChatGPT
   const TRANSCRIBE_MODEL = "gpt-4o-transcribe"; // or "whisper-1"
@@ -208,7 +208,7 @@ function ChatApp() {
 
       const userName = `Browser-${browserUuid}`;
       console.log('📤 Sending message as user:', userName);
-      
+
       const res = await fetch(BACKEND_CHAT_ENDPOINT, {
         method: "POST",
         headers: {
@@ -339,7 +339,7 @@ function ChatApp() {
     const STORAGE_KEY = 'therapist_chat_browser_uuid';
     localStorage.removeItem(STORAGE_KEY);
     // Generate a new UUID
-    const newUuid = 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function(c) {
+    const newUuid = 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) {
       const r = Math.random() * 16 | 0;
       const v = c == 'x' ? r : (r & 0x3 | 0x8);
       return v.toString(16);
